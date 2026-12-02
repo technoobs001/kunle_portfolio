@@ -1428,13 +1428,26 @@
         "rotation": 1.85,
         "jitter_x": 0.105,
         "jitter_y": 0.034,
-        "seed": 1746855530
+        "seed": 1746855530,
+        "pin": {
+          "x": 498.73,
+          "y": 2797.95,
+          "w": 335.05
+        }
       },
       "origin": [
         -32,
         -6
       ],
-      "master_scale": 1.0
+      "master_scale": 1.0,
+      "design": {
+        "label": "Woman in white blazer (filling the open frame space)",
+        "frame_box": [
+          515,
+          2801,
+          302
+        ]
+      }
     },
     {
       "id": "img-1259",
@@ -1500,16 +1513,29 @@
       "title": "",
       "layout": {
         "size": 0.095,
-        "rotation": -0.02,
+        "rotation": 0,
         "jitter_x": -0.694,
         "jitter_y": 0.693,
-        "seed": 883567684
+        "seed": 883567684,
+        "pin": {
+          "x": 53.04,
+          "y": 4543.91,
+          "w": 459.78
+        }
       },
       "origin": [
         43,
         144
       ],
-      "master_scale": 1.0
+      "master_scale": 1.0,
+      "design": {
+        "label": "Woman in yellow beside the bay (small landscape frame, bottom left)",
+        "frame_box": [
+          25,
+          4450,
+          480
+        ]
+      }
     },
     {
       "id": "img-1261",

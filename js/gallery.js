@@ -49,19 +49,12 @@
   // Logical stage widths: sizes are expressed in "units" of the stage, and the
   // stage scales with the viewport, so proportions are identical everywhere.
   var CONFIG = {
-    // sub = number of fine columns frames can snap to (so different widths nest together)
-    wide:   { W: 1440, margin: 44, sub: 6, gutter: 14, bottom: 30,
-              range: { portrait: [310, 500], square: [340, 470], landscape: [470, 690] } },
-    // phones and tablets: the same collage as desktop, scaled with the screen, with slightly
-    // larger frames so that two across is the norm (as in the mobile reference)
-    narrow: { W: 1440, margin: 40, sub: 6, gutter: 12, bottom: 30, fixed: true,
-              range: { portrait: [372, 560], square: [410, 540], landscape: [520, 670] } }
+    wide:   { W: 1440, bottom: 30, columns: 3 },
+    narrow: { W: 1440, bottom: 30, columns: 2 }
   };
   var mq = window.matchMedia('(min-width: 1000px)');
   var items = [];
   var design = { canvas_width: 1440, stage_top: 0 };     // from the manifest (see gallery/design.json)
-
-  function lerp(a, b, t) { return a + (b - a) * t; }
 
   // small deterministic hash -> 0..1 (so every photo keeps the same personality)
   function hash01(seed, n) {
@@ -114,51 +107,34 @@
 
   function packFree(list, cfg, startY) {
     if (!list.length) return { boxes: [], bottom: startY };
-    var sub = (!cfg.fixed && list.length < 3) ? Math.max(2, list.length * 2) : cfg.sub;
-    var subW = (cfg.W - 2 * cfg.margin - (sub - 1) * cfg.gutter) / sub;
-    var colY = [];
-    for (var i = 0; i < sub; i++) colY.push(startY);
-    var out = [];
+    var columns = cfg.columns;
+    var margin = columns === 2 ? 40 : 60;
+    var gutterX = columns === 2 ? 30 : 38;
+    var gutterY = columns === 2 ? 52 : 58;
+    var cellW = (cfg.W - 2 * margin - (columns - 1) * gutterX) / columns;
+    var w = cellW * 0.92;
+    var inset = (cellW - w) / 2;
+    var rowTop = startY, bottom = startY, out = [];
 
-    list.forEach(function (it) {
-      var L = it.layout || {};
-      var rng = range(cfg, it.orientation);
-      var aspect = it.width / it.height;
-      var w = lerp(rng[0], rng[1], clamp01(L.size == null ? 0.5 : L.size));
-      var span = Math.min(sub, Math.max(1, Math.ceil((w - 1) / (subW + cfg.gutter))));
-      var spanW = span * subW + (span - 1) * cfg.gutter;
-      w = Math.min(w, spanW);
-      var h = w / aspect;
-
-      // choose where it nests best: low, flush against the edge or a neighbour (so free space
-      // stays in one piece), with little wasted space underneath
-      var best = -1, bestScore = Infinity, bestY = 0, bestSide = 'l';
-      for (var pass = 0; pass < 2 && best < 0; pass++) {
-        for (var c = 0; c + span <= sub; c++) {
-          var y = 0, waste = 0, k;
-          for (k = c; k < c + span; k++) y = Math.max(y, colY[k]);
-          for (k = c; k < c + span; k++) waste += y - colY[k];
-          var flushL = c === 0 || (colY[c - 1] > startY && colY[c - 1] >= y - 1);
-          var flushR = c + span === sub || (colY[c + span] > startY && colY[c + span] >= y - 1);
-          if (pass === 0 && !(flushL || flushR)) continue;          // pass 1: any spot at all
-          var noise = hash01(L.seed || 1, c) * 70;                   // gentle variety, identical every visit
-          var score = y + (waste / span) * 0.55 + noise;
-          if (score < bestScore) { bestScore = score; best = c; bestY = y; bestSide = flushL && (!flushR || hash01(L.seed || 1, 99) < 0.5) ? 'l' : 'r'; }
-        }
+    // A steady three-across finish balances the loose frames without disturbing the pinned
+    // collage above. The small, deterministic offsets keep the rows from feeling mechanical.
+    for (var start = 0; start < list.length; start += columns) {
+      var rowBottom = rowTop;
+      for (var col = 0; col < columns && start + col < list.length; col++) {
+        var it = list[start + col];
+        var L = it.layout || {};
+        var h = w / (it.width / it.height);
+        var yOffset = hash01(L.seed || 1, 43) * 12;
+        var y = rowTop + yOffset;
+        var x = margin + col * (cellW + gutterX) + inset;
+        out.push({ x: x, y: y, w: w, h: h, rot: L.rotation || 0 });
+        rowBottom = Math.max(rowBottom, y + h);
       }
-      var slack = spanW - w;
-      var jx = L.jitter_x == null ? 0 : L.jitter_x;                  // -1..1
-      var t = (jx + 1) / 2;                                          // 0..1
-      var x = cfg.margin + best * (subW + cfg.gutter) + slack * (bestSide === 'l' ? t * 0.35 : 1 - t * 0.35);
-      var gap = bestY === startY ? 0 : 14 + 46 * (L.jitter_y == null ? 0.5 : L.jitter_y);
-      var yTop = bestY + gap;
-      for (var m = best; m < best + span; m++) colY[m] = yTop + h + 4;
-      out.push({ x: x, y: yTop, w: w, h: h, rot: L.rotation || 0 });
-    });
-    return { boxes: out, bottom: Math.max.apply(null, colY) };
+      bottom = rowBottom;
+      rowTop = rowBottom + gutterY;
+    }
+    return { boxes: out, bottom: bottom };
   }
-  function range(cfg, orientation) { return cfg.range[orientation] || cfg.range.portrait; }
-  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 
   /* ---------- rendering ------------------------------------------------- */
   var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (entries) {
